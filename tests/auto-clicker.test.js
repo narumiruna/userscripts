@@ -151,6 +151,51 @@ test("does not transfer clicks to a different element under the mouse", () => {
   expect(vi.getTimerCount()).toBe(0)
 })
 
+function wrapInShadowRoot(target) {
+  const host = document.createElement("div")
+  target.replaceWith(host)
+  const root = host.attachShadow({ mode: "open" })
+  root.append(target)
+  root.elementFromPoint = vi.fn(() => target)
+  return root
+}
+
+test("clicks through nested open shadow roots and stops on a sibling control", () => {
+  const innerRoot = wrapInShadowRoot(button)
+  const outerRoot = wrapInShadowRoot(innerRoot.host)
+  document.elementFromPoint.mockReturnValue(outerRoot.host)
+  const other = document.createElement("button")
+  const otherClicks = vi.fn()
+  other.addEventListener("click", otherClicks)
+  innerRoot.append(other)
+
+  press()
+  vi.advanceTimersByTime(200)
+  expect(innerRoot.elementFromPoint).toHaveBeenCalledWith(25, 40)
+  expect(clicks).toHaveBeenCalledOnce()
+  innerRoot.elementFromPoint.mockReturnValue(other)
+  vi.advanceTimersByTime(300)
+  expect(releases).toHaveBeenCalledTimes(2)
+  expect(clicks).toHaveBeenCalledOnce()
+  expect(otherClicks).not.toHaveBeenCalled()
+  expect(vi.getTimerCount()).toBe(0)
+})
+
+test("checks both the shadow host and its inner control before clicking", () => {
+  const { host } = wrapInShadowRoot(button)
+  document.elementFromPoint.mockReturnValue(host)
+
+  button.disabled = true
+  expect(press().preventDefault).not.toHaveBeenCalled()
+  button.disabled = false
+  press()
+  host.setAttribute("aria-disabled", "true")
+  vi.advanceTimersByTime(300)
+  expect(releases).toHaveBeenCalledOnce()
+  expect(clicks).not.toHaveBeenCalled()
+  expect(vi.getTimerCount()).toBe(0)
+})
+
 test.each(["blur", "pagehide", "visibilitychange", "mouseout"])(
   "%s stops clicks and clears the previous mouse position",
   (type) => {

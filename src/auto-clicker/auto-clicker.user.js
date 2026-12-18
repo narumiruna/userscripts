@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Auto Clicker
 // @namespace    userscripts/auto-clicker
-// @version      0.1.1
+// @version      0.1.2
 // @description  Press F8 to toggle repeated left clicks on the element under the mouse.
 // @match        https://*/*
 // @match        http://*/*
@@ -57,8 +57,15 @@
 
   function targetAtPointer() {
     if (!point || document.hidden || !document.hasFocus()) return null
-    const target = document.elementFromPoint(point.clientX, point.clientY)
-    if (target?.closest('iframe, :disabled, [aria-disabled="true"], [inert]')) return null
+    const { clientX, clientY } = point
+    let target = document.elementFromPoint(clientX, clientY)
+    while (target) {
+      if (target.closest('iframe, :disabled, [aria-disabled="true"], [inert]')) return null
+      const inner = target.shadowRoot?.elementFromPoint?.(clientX, clientY)
+      // A hit on the host's padding can return the host itself.
+      if (!inner || inner === target) break
+      target = inner
+    }
     return target
   }
 

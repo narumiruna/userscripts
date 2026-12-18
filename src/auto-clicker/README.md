@@ -17,9 +17,10 @@ To change the shortcut or speed in a local copy, edit `TOGGLE_KEY` or `INTERVAL_
 ## Limits and privacy
 
 - F8 does not start clicking while an input, textarea, select, or editable region has focus, or during text composition.
+- The script can click controls inside open shadow roots. Moving between controls in the same component stops the loop. For closed shadow roots, the script can target only the host element.
 - The script sends a synthetic `mousedown` at the start of each hold, then `mouseup` and `click` at the end. Sites that require trusted input or pointer events may ignore these events. The script does not control the desktop, browser controls, or content inside frames.
 - Mouse coordinates and the active target stay in page memory. The script does not use browser storage or make network requests. Clicks can still submit forms or trigger other site actions.
 
 ## Validation
 
-Vitest runs the installation source in jsdom and checks both 100 ms intervals with simulated timers. On a local page in headless Chromium, a frame-by-frame check detected the held button during each of five presses. F8, Esc, moving to a different target, and a simulated loss of focus all released the button without sending a `click`. Userscript-manager integration and individual sites remain unverified.
+Vitest runs the installation source in jsdom and checks both 100 ms intervals with simulated timers. On a local page in headless Chromium, a frame-by-frame check detected the held button during each of five presses. F8, Esc, moving to a different target, and a simulated loss of focus all released the button without sending a `click`. A separate Chromium check confirmed that clicks reached a button inside nested open shadow roots and stopped when the pointer moved to a second button in the same root. Userscript-manager integration and individual sites remain unverified.

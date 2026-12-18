@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Auto Clicker
 // @namespace    userscripts/auto-clicker
-// @version      0.1.0
+// @version      0.1.1
 // @description  Press F8 to toggle repeated left clicks on the element under the mouse.
 // @match        https://*/*
 // @match        http://*/*
@@ -24,20 +24,30 @@
   const controller = new AbortController()
   const { signal } = controller
   const status = document.createElement("output")
-  status.lang = "zh-Hant"
-  status.textContent = `連點中 · ${TOGGLE_KEY} 停止`
+  status.lang = "en"
+  status.textContent = `Auto-clicking · ${INTERVAL_MS} ms hold / ${INTERVAL_MS} ms pause · ${TOGGLE_KEY} to stop`
   status.style.cssText = `all: initial; position: fixed; top: 12px; right: 12px; z-index: 2147483647;
     pointer-events: none; padding: 6px 12px; border-radius: 6px; background: #172033;
     color: white; font: 600 14px/1.5 system-ui, sans-serif;`
 
   /** @type {{clientX: number, clientY: number} | null} */
   let point = null
+  /** @type {{target: Element, options: MouseEventInit} | null} */
+  let held = null
   let timer = 0
+
+  function release() {
+    if (!held) return
+    const { target, options } = held
+    held = null
+    target.dispatchEvent(new MouseEvent("mouseup", options))
+  }
 
   function stop() {
     window.clearInterval(timer)
     timer = 0
     status.remove()
+    release()
   }
 
   function reset() {
@@ -54,9 +64,18 @@
 
   /** @param {Element} target */
   function start(target) {
-    function click() {
+    function step() {
       // Never transfer a running click loop to a different control or an overlay.
       if (!point || targetAtPointer() !== target) return stop()
+      if (held) {
+        const { options } = held
+        release()
+        // A mouseup handler can stop the loop or replace the target.
+        if (!timer || targetAtPointer() !== target) return stop()
+        target.dispatchEvent(new MouseEvent("click", options))
+        return
+      }
+
       const options = {
         ...point,
         view: window,
@@ -66,16 +85,13 @@
         cancelable: true,
         composed: true,
       }
-      for (const type of ["mousedown", "mouseup", "click"]) {
-        if (!timer || !target.isConnected) return stop()
-        const buttons = type === "mousedown" ? 1 : 0
-        target.dispatchEvent(new MouseEvent(type, { ...options, buttons }))
-      }
+      held = { target, options }
+      target.dispatchEvent(new MouseEvent("mousedown", { ...options, buttons: 1 }))
     }
 
     document.body.append(status)
-    timer = window.setInterval(click, INTERVAL_MS)
-    click()
+    timer = window.setInterval(step, INTERVAL_MS)
+    step()
   }
 
   /** @param {KeyboardEvent} event */

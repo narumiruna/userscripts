@@ -9,6 +9,7 @@ let document
 let cleanup
 let button
 let clicks
+let releases
 let keydown
 
 beforeEach(() => {
@@ -21,7 +22,9 @@ beforeEach(() => {
   document = page.document
   button = document.querySelector("button")
   clicks = vi.fn()
+  releases = vi.fn()
   button.addEventListener("click", clicks)
+  button.addEventListener("mouseup", releases)
   document.elementFromPoint = vi.fn(() => button)
 
   // jsdom cannot dispatch trusted input. Supply it directly to the installed listeners.
@@ -66,7 +69,7 @@ test("matches top-level web pages without requesting manager APIs", () => {
   }
 })
 
-test("F8 sends a left click immediately, repeats at 100 ms, then stops", () => {
+test("F8 alternates a 100 ms hold with a 100 ms pause", () => {
   const sequence = []
   for (const type of ["mousedown", "mouseup", "click"]) {
     button.addEventListener(type, (event) => sequence.push([type, event.button, event.buttons]))
@@ -74,19 +77,30 @@ test("F8 sends a left click immediately, repeats at 100 ms, then stops", () => {
   vi.advanceTimersByTime(500)
   expect(clicks).not.toHaveBeenCalled()
   expect(press().preventDefault).toHaveBeenCalledOnce()
+  expect(sequence).toEqual([["mousedown", 0, 1]])
+  press({ repeat: true })
+  vi.advanceTimersByTime(99)
+  expect(sequence).toHaveLength(1)
+  vi.advanceTimersByTime(1)
   expect(sequence).toEqual([
     ["mousedown", 0, 1],
     ["mouseup", 0, 0],
     ["click", 0, 0],
   ])
   expect(clicks.mock.calls[0][0]).toMatchObject({ clientX: 25, clientY: 40, bubbles: true })
-  expect(document.querySelector("output").style.pointerEvents).toBe("none")
-  press({ repeat: true })
-  vi.advanceTimersByTime(299)
-  expect(clicks).toHaveBeenCalledTimes(3)
+  const status = document.querySelector("output")
+  expect(status.lang).toBe("en")
+  expect(status.textContent).toBe("Auto-clicking · 100 ms hold / 100 ms pause · F8 to stop")
+  expect(status.style.pointerEvents).toBe("none")
+  vi.advanceTimersByTime(99)
+  expect(sequence).toHaveLength(3)
+  vi.advanceTimersByTime(1)
+  expect(sequence[3]).toEqual(["mousedown", 0, 1])
+  vi.advanceTimersByTime(100)
+  expect(clicks).toHaveBeenCalledTimes(2)
   press()
   vi.advanceTimersByTime(500)
-  expect(clicks).toHaveBeenCalledTimes(3)
+  expect(sequence).toHaveLength(6)
   expect(document.querySelector("output")).toBeNull()
 })
 
@@ -102,22 +116,24 @@ test("ignores synthetic input, other shortcuts, held keys and editing", () => {
   ]) {
     expect(press(options).preventDefault).not.toHaveBeenCalled()
   }
-  expect(clicks).not.toHaveBeenCalled()
+  expect(document.querySelector("output")).toBeNull()
   press()
   press({ composedPath: () => [input] })
   vi.advanceTimersByTime(300)
-  expect(clicks).toHaveBeenCalledOnce()
+  expect(releases).toHaveBeenCalledOnce()
+  expect(clicks).not.toHaveBeenCalled()
 })
 
 test("skips disabled controls and stops if the target becomes disabled", () => {
   button.disabled = true
   press()
-  expect(clicks).not.toHaveBeenCalled()
+  expect(document.querySelector("output")).toBeNull()
   button.disabled = false
   press()
   button.disabled = true
   vi.advanceTimersByTime(300)
-  expect(clicks).toHaveBeenCalledOnce()
+  expect(releases).toHaveBeenCalledOnce()
+  expect(clicks).not.toHaveBeenCalled()
   expect(document.querySelector("output")).toBeNull()
 })
 
@@ -129,7 +145,8 @@ test("does not transfer clicks to a different element under the mouse", () => {
   other.addEventListener("click", otherClicks)
   document.elementFromPoint.mockReturnValue(other)
   vi.advanceTimersByTime(300)
-  expect(clicks).toHaveBeenCalledOnce()
+  expect(releases).toHaveBeenCalledOnce()
+  expect(clicks).not.toHaveBeenCalled()
   expect(otherClicks).not.toHaveBeenCalled()
   expect(vi.getTimerCount()).toBe(0)
 })
@@ -140,21 +157,31 @@ test.each(["blur", "pagehide", "visibilitychange", "mouseout"])(
     press()
     const target = type === "visibilitychange" ? document : page
     target.dispatchEvent(new page.Event(type))
+    expect(releases).toHaveBeenCalledOnce()
     vi.advanceTimersByTime(300)
     press()
-    expect(clicks).toHaveBeenCalledOnce()
+    expect(clicks).not.toHaveBeenCalled()
     expect(vi.getTimerCount()).toBe(0)
   },
 )
 
-test("Escape and cleanup both stop the timer", () => {
+test.each(["F8", "Escape", "cleanup"])("%s releases a held button without clicking", (key) => {
   press()
-  press({ key: "Escape" })
-  vi.advanceTimersByTime(300)
-  expect(clicks).toHaveBeenCalledOnce()
-  press()
-  cleanup()
-  vi.advanceTimersByTime(300)
-  expect(clicks).toHaveBeenCalledTimes(2)
+  vi.advanceTimersByTime(50)
+  if (key === "cleanup") cleanup()
+  else press({ key })
+  expect(releases).toHaveBeenCalledOnce()
   expect(document.querySelector("output")).toBeNull()
+  vi.advanceTimersByTime(300)
+  expect(releases).toHaveBeenCalledOnce()
+  expect(clicks).not.toHaveBeenCalled()
+})
+
+test("does not click if a mouseup handler interrupts the loop", () => {
+  button.addEventListener("mouseup", () => page.dispatchEvent(new page.Event("blur")))
+  press()
+  vi.advanceTimersByTime(300)
+  expect(releases).toHaveBeenCalledOnce()
+  expect(clicks).not.toHaveBeenCalled()
+  expect(vi.getTimerCount()).toBe(0)
 })

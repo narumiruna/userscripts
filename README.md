@@ -1,17 +1,19 @@
 # Userscripts
 
-Browser userscripts for Threads, Reddit, PTT, YouTube, E-Hentai, and ExHentai. Each script is a standalone `.user.js` file: the source is the installation file. No build or npm commands are required to install or run it.
+Each browser userscript is a standalone `.user.js` file: the source is the installation file. No build or npm commands are required to install or run it.
 
 ## Scripts
 
 | Script                                                       | Purpose                                                    | Install                            |
 | ------------------------------------------------------------ | ---------------------------------------------------------- | ---------------------------------- |
+| [Auto Clicker](src/auto-clicker/README.md)                   | Toggle repeated left clicks with F8.                       | [Install][auto-clicker-install]    |
 | [Threads Country Label](src/threads-country-label/README.md) | Show public account locations beside Threads authors.      | [Install][threads-country-install] |
 | [Reddit Saved Button](src/reddit-saved-button/README.md)     | Add a save/unsave button after Share on Reddit posts.      | [Install][reddit-install]          |
 | [PTT Auto Media](src/ptt-auto-media/README.md)               | Display linked images and videos inline in PTT articles.   | [Install][ptt-install]             |
 | [YouTube Live Rewind](src/youtube-live-rewind/README.md)     | Enable the native DVR timeline for supported live streams. | [Install][youtube-install]         |
 | [E-Hentai Reader](src/e-hentai-reader/README.md)             | Zoom images, save view settings, and resume reading.       | [Install][eh-reader-install]       |
 
+[auto-clicker-install]: https://raw.githubusercontent.com/narumiruna/userscripts/main/src/auto-clicker/auto-clicker.user.js
 [threads-country-install]: https://raw.githubusercontent.com/narumiruna/userscripts/main/src/threads-country-label/threads-country-label.user.js
 [reddit-install]: https://raw.githubusercontent.com/narumiruna/userscripts/main/src/reddit-saved-button/reddit-saved-button.user.js
 [ptt-install]: https://raw.githubusercontent.com/narumiruna/userscripts/main/src/ptt-auto-media/ptt-auto-media.user.js

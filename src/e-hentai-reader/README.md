@@ -67,11 +67,11 @@ Relative position is measured from the reading area's top edge within the curren
 
 The last explicit native-size, manual-scale, fit-width, or fit-height choice is saved separately for each gallery on the current site. A gallery's single-image reader and MPV share that setting. Changing gallery B does not replace gallery A's setting.
 
-The reader uses a valid gallery setting first, then a valid legacy site-wide setting, then native size. The legacy `eh-reader:preferences` value is only a fallback: the script does not update, migrate, or delete it. A gallery with no setting keeps using that fallback until an explicit zoom, fit, or reset action saves its own choice. Opening, scrolling, resizing, resuming, or leaving a reader does not create a zoom setting.
+A gallery without a valid view setting opens at **100%** (the site's native image size), even if it has saved reading progress. The reader ignores the old site-wide setting. Only an explicit zoom, fit, or reset action saves a view setting.
 
 The setting is applied on reopen, single-image page changes, and same-document changes to another gallery, before restoring a saved reading position. Restoring a fit preference does not intentionally move to the page start; selecting a fit control does. Fit modes use the current viewport rather than saved pixel dimensions. Reset saves native size only for the current gallery.
 
-An already-open view does not change when another tab saves a zoom setting. Reload the reader or re-enter the gallery to use that change. Clearing reading history retains both gallery settings and the legacy fallback.
+An already-open view does not change when another tab saves a zoom setting. Reload the reader or re-enter the gallery to use that change. Clearing reading history keeps gallery view settings.
 
 Manual scale is relative to the site's current image dimensions, not necessarily the original file resolution. The same factor can produce different pixel dimensions in different reader layouts. Native image resizing after a window-size change still applies. Reset restores the site's layout, not browser zoom.
 
@@ -94,7 +94,7 @@ To remove page changes, disable the script and reload. Saved data remains until 
 
 ## Privacy
 
-- Persistent data uses `localStorage` keys `eh-reader:preferences:<gallery ID>` for gallery zoom, `eh-reader:preferences` for the read-only legacy fallback, and `eh-reader:progress:<gallery ID>` for reading progress. A tab-local `eh-reader:continue` key in `sessionStorage` holds the expected next reader path until it is consumed.
+- The script uses `localStorage` keys `eh-reader:preferences:<gallery ID>` for gallery zoom and `eh-reader:progress:<gallery ID>` for reading progress. It leaves the old site-wide `eh-reader:preferences` value untouched. A tab-local `eh-reader:continue` key in `sessionStorage` holds the expected next reader path until it is consumed.
 - Gallery zoom records contain only the mode and scale. They do not add zoom data to resume URLs.
 - Reader paths contain the site's gallery or image-link token. The script does not store query strings, gallery titles, tags, image file URLs, credentials, or cookies.
 - Storage is not encrypted. Same-origin site scripts and other scripts with page access can read it. All accounts using the same origin and browser storage share it.
@@ -106,6 +106,10 @@ To remove page changes, disable the script and reload. Saved data remains until 
 Each native reader still loads images under its normal rules. Smaller images can put more pages in view. Explicit resume and normal navigation can cause the site to load the selected page and nearby images.
 
 ## Validation
+
+### Version 0.5.1
+
+All 292 reader tests passed. With a legacy site-wide scale of 114%, new galleries opened at 100% in both reader types on both sites in jsdom. Separate same-document checks confirmed that a gallery with only reading progress opened at 100% and a gallery with its own 114% setting kept that scale. These checks did not use live galleries or a userscript manager.
 
 ### Version 0.5.0
 

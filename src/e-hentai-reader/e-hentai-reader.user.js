@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         E-Hentai Reader
 // @namespace    userscripts/e-hentai-reader
-// @version      0.5.0
+// @version      0.5.1
 // @description  Zoom reader images, remember view settings, and resume reading from locally saved progress.
 // @match        https://e-hentai.org/*
 // @match        https://exhentai.org/*
@@ -22,7 +22,7 @@
   const toolbarId = "eh-reader-toolbar"
   const styleId = "eh-reader-style"
   const activeClass = "eh-reader-active"
-  const preferenceKey = "eh-reader:preferences"
+  const preferencePrefix = "eh-reader:preferences:"
   const progressPrefix = "eh-reader:progress:"
   const continuationKey = "eh-reader:continue"
   const resumeParameter = "eh-reader-resume"
@@ -1097,23 +1097,21 @@
 
   /** @param {string} id @returns {{mode: ViewMode, scale: number}} */
   function readPreference(id) {
-    for (const key of [`${preferenceKey}:${id}`, preferenceKey]) {
-      const value = readStored(key)
-      if (
-        value &&
-        ["native", "manual", "width", "height"].includes(value.mode) &&
-        Number.isFinite(value.scale) &&
-        value.scale >= minScale &&
-        value.scale <= maxScale
-      )
-        return { mode: value.mode, scale: value.scale }
-    }
+    const value = readStored(preferencePrefix + id)
+    if (
+      value &&
+      ["native", "manual", "width", "height"].includes(value.mode) &&
+      Number.isFinite(value.scale) &&
+      value.scale >= minScale &&
+      value.scale <= maxScale
+    )
+      return { mode: value.mode, scale: value.scale }
     return { mode: "native", scale: 1 }
   }
 
   function savePreference() {
     if (!syncLocation()) return
-    writeStored(`${preferenceKey}:${gallery.id}`, {
+    writeStored(preferencePrefix + gallery.id, {
       mode,
       scale: mode === "manual" ? manualScale : 1,
     })

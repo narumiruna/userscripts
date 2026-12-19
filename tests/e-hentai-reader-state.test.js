@@ -221,21 +221,23 @@ test.each(
     [false, true].map((mpv) => [hostname, mpv]),
   ),
 )("keeps gallery zoom independent across A/B visits on %s (MPV=%s)", (hostname, mpv) => {
-  const legacy = { mode: "manual", scale: 1.5 }
+  const legacy = { mode: "manual", scale: 1.14 }
   const first = mpv ? "/mpv/123/first/" : "/s/first/123-1"
   const second = mpv ? "/mpv/456/second/" : "/s/second/456-1"
   setup({ hostname, path: first, local: { [preferenceKey]: legacy } })
   start()
+  expect(doc.querySelector("output").textContent).toBe("100%")
+  expect(doc.documentElement.classList.contains("eh-reader-active")).toBe(false)
   control("in").click()
   const firstPreference = saved(galleryPreferenceKey)
-  expect(firstPreference).toEqual({ mode: "manual", scale: expect.closeTo(1.65) })
+  expect(firstPreference).toEqual({ mode: "manual", scale: 1.1 })
   reopen(second)
-  expect(doc.querySelector("output").textContent).toBe("150%")
+  expect(doc.querySelector("output").textContent).toBe("100%")
   expect(saved(`${preferenceKey}:456`)).toBeNull()
   control("height").click()
   expect(saved(`${preferenceKey}:456`)).toEqual({ mode: "height", scale: 1 })
   reopen(first)
-  expect(doc.querySelector("output").textContent).toBe("165%")
+  expect(doc.querySelector("output").textContent).toBe("110%")
   expect(saved(galleryPreferenceKey)).toEqual(firstPreference)
   expect(saved(preferenceKey)).toEqual(legacy)
 })
@@ -304,7 +306,7 @@ test.each(
     ].map((preference) => [legacy, preference]),
   ),
 )(
-  "invalid gallery preference falls back without changing storage (legacy=%s, value=%j)",
+  "invalid gallery preference uses native size without changing storage (legacy=%s, value=%j)",
   (legacy, preference) => {
     setup({
       local: {
@@ -315,7 +317,8 @@ test.each(
     const before = page.localStorage.getItem(galleryPreferenceKey)
     const write = vi.spyOn(page.Storage.prototype, "setItem")
     start()
-    expect(doc.querySelector("output").textContent).toBe(legacy ? "150%" : "100%")
+    expect(doc.querySelector("output").textContent).toBe("100%")
+    expect(doc.documentElement.classList.contains("eh-reader-active")).toBe(false)
     expect(page.localStorage.getItem(galleryPreferenceKey)).toBe(before)
     expect(write).not.toHaveBeenCalled()
   },
@@ -324,7 +327,7 @@ test.each(
 test.each([false, true])(
   "passive startup and layout do not create gallery preferences (MPV=%s)",
   async (mpv) => {
-    const legacy = { mode: "manual", scale: 1.5 }
+    const legacy = { mode: "height", scale: 1 }
     setup({
       path: mpv ? "/mpv/123/gallery/" : "/s/token/123-1",
       local: { [preferenceKey]: legacy },
@@ -334,6 +337,8 @@ test.each([false, true])(
     page.dispatchEvent(new page.Event("resize"))
     doc.dispatchEvent(new page.Event("scroll"))
     await settle()
+    expect(doc.querySelector("output").textContent).toBe("100%")
+    expect(control("height").getAttribute("aria-pressed")).toBe("false")
     flush()
     stop()
     expect(saved(galleryPreferenceKey)).toBeNull()
@@ -342,7 +347,7 @@ test.each([false, true])(
   },
 )
 
-test("reset changes only the current gallery and overrides its legacy fallback", () => {
+test("reset saves native size only for the current gallery", () => {
   const legacy = { mode: "manual", scale: 1.5 }
   const other = { mode: "manual", scale: 0.8 }
   setup({
@@ -407,7 +412,7 @@ test("preference storage events leave the active view stable until reload", () =
   expect(doc.querySelector("output").textContent).toBe("80%")
 })
 
-test("a failed gallery preference write keeps zoom working without rewriting the legacy default", () => {
+test("a failed gallery preference write keeps zoom working without changing the legacy setting", () => {
   const legacy = { mode: "manual", scale: 1.5 }
   setup({ local: { [preferenceKey]: legacy } })
   const setItem = page.Storage.prototype.setItem
@@ -419,7 +424,7 @@ test("a failed gallery preference write keeps zoom working without rewriting the
     })
   start()
   control("in").click()
-  expect(doc.querySelector("output").textContent).toBe("165%")
+  expect(doc.querySelector("output").textContent).toBe("110%")
   expect(saved(galleryPreferenceKey)).toBeNull()
   expect(saved(preferenceKey)).toEqual(legacy)
   expect(write.mock.calls.map(([key]) => key)).toEqual([galleryPreferenceKey])
@@ -435,7 +440,7 @@ test.each([
   { mode: "manual", scale: 0 },
   { mode: "manual", scale: 9 },
   { mode: "width" },
-])("ignores invalid stored view preference %j", (preference) => {
+])("ignores invalid legacy view preference %j", (preference) => {
   setup({ local: { [preferenceKey]: preference } })
   start()
   expect(doc.querySelector("output").textContent).toBe("100%")
@@ -486,7 +491,7 @@ test.each([false, true])(
     const progress = { page: 9, offset: 0.6, path: "/s/old/123-9" }
     setup({
       path: mpv ? "/mpv/123/gallery/" : "/s/token/123-1",
-      local: { [progressKey]: progress, [preferenceKey]: { mode: "width", scale: 1 } },
+      local: { [progressKey]: progress, [galleryPreferenceKey]: { mode: "width", scale: 1 } },
     })
     start()
     expect(saved()).toEqual(progress)
@@ -510,7 +515,7 @@ test("explicit resume restores a single-image offset without changing its view p
     path: "/s/token/123-3",
     local: {
       [progressKey]: { page: 3, offset: 0.4, path: "/s/token/123-3" },
-      [preferenceKey]: { mode: "manual", scale: 1.5 },
+      [galleryPreferenceKey]: { mode: "manual", scale: 1.5 },
     },
   })
   start()
@@ -519,7 +524,7 @@ test("explicit resume restores a single-image offset without changing its view p
   expect(doc.documentElement.scrollTop).toBe(896)
   expect(control("resume").hidden).toBe(true)
   expect(saved().offset).toBe(0.4)
-  expect(saved(preferenceKey)).toEqual({ mode: "manual", scale: 1.5 })
+  expect(saved(galleryPreferenceKey)).toEqual({ mode: "manual", scale: 1.5 })
 })
 
 test("cross-document resume links target only the validated saved reader path", () => {
@@ -640,7 +645,7 @@ test("MPV resume does not scroll a clamped viewport anchor back and forth during
     path: "/mpv/123/gallery/?eh-reader-resume=1#page2",
     local: {
       [progressKey]: { page: 2, offset: 0.9, path: "/mpv/123/gallery/" },
-      [preferenceKey]: { mode: "manual", scale: 0.1 },
+      [galleryPreferenceKey]: { mode: "manual", scale: 0.1 },
     },
   })
   loadSecond()
